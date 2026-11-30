@@ -3,3 +3,6 @@
 .ssh/allowed_signers
 {{- end }}
 
+
+# Seed for the ste-guard word list; the real file is a symlink into the source dir
+ste-wordlist.json

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { uuidv7 } from "@earendil-works/pi-ai";
@@ -18,6 +18,10 @@ const MAX_REWRITES = Number(process.env.PI_STE_GUARD_MAX_REWRITES ?? "2");
 const MIN_CHARS = Number(process.env.PI_STE_GUARD_MIN_CHARS ?? "280");
 // Optional dedicated judge model: PI_STE_GUARD_MODEL="provider/model-id".
 const DEFAULT_JUDGE = process.env.PI_STE_GUARD_MODEL ?? "";
+// Author-maintained word/phrase lists: PI_STE_GUARD_WORDLIST overrides the default path.
+const WORDLIST_PATH = process.env.PI_STE_GUARD_WORDLIST ?? join(homedir(), ".pi", "agent", "ste-wordlist.json");
+// More than this many discouraged-term uses is the point where the judge should revise.
+const DISCOURAGED_LIMIT = Number(process.env.PI_STE_GUARD_DISCOURAGED_LIMIT ?? "3");
 
 // Load the user's STE directives once from the Pi agent directory.
 function loadDirectives(): string {
@@ -31,6 +35,124 @@ function loadDirectives(): string {
 		}
 	}
 	return parts.join("\n\n");
+}
+
+type WordList = {
+	banned: string[];
+	allowed: string[];
+	discouraged: string[];
+	encouraged: string[];
+};
+
+type ScanHit = { term: string; count: number };
+
+type ScanResult = {
+	banned: ScanHit[];
+	discouraged: ScanHit[];
+	discouragedTotal: number;
+};
+
+// Load the author-maintained word/phrase lists. A missing or malformed file
+// yields empty lists, which leaves the judge to work from the directives alone.
+function loadWordList(): WordList {
+	const empty: WordList = { banned: [], allowed: [], discouraged: [], encouraged: [] };
+	try {
+		const raw = JSON.parse(readFileSync(WORDLIST_PATH, "utf8"));
+		const pick = (key: keyof WordList): string[] =>
+			Array.isArray(raw?.[key])
+				? raw[key].map((value: unknown) => String(value).trim()).filter(Boolean)
+				: [];
+		return {
+			banned: pick("banned"),
+			allowed: pick("allowed"),
+			discouraged: pick("discouraged"),
+			encouraged: pick("encouraged"),
+		};
+	} catch {
+		return empty;
+	}
+}
+
+// Write the four lists back to the word-list file, keeping any other keys
+// (such as the _README note) so a hand-edited file is not clobbered.
+function persistWordList(list: WordList): void {
+	let raw: Record<string, unknown> = {};
+	try {
+		const parsed = JSON.parse(readFileSync(WORDLIST_PATH, "utf8"));
+		if (parsed && typeof parsed === "object") raw = parsed as Record<string, unknown>;
+	} catch {
+		// No readable file yet; write a fresh object.
+	}
+	raw.banned = list.banned;
+	raw.allowed = list.allowed;
+	raw.discouraged = list.discouraged;
+	raw.encouraged = list.encouraged;
+	writeFileSync(WORDLIST_PATH, `${JSON.stringify(raw, null, 2)}\n`, "utf8");
+}
+
+// Match a word or phrase whole, case-insensitive, with flexible inner whitespace,
+// so "begin" does not match "beginning" and a two-word phrase survives a line break.
+function termRegex(term: string): RegExp {
+	const body = term
+		.trim()
+		.split(/\s+/)
+		.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+		.join("\\s+");
+	return new RegExp(`(?<![A-Za-z0-9_])${body}(?![A-Za-z0-9_])`, "gi");
+}
+
+function countTerm(text: string, term: string): number {
+	const matches = text.match(termRegex(term));
+	return matches ? matches.length : 0;
+}
+
+// Deterministic pass: count banned and discouraged hits. allowed and encouraged
+// are reference vocabulary for the judge, not occurrence-counted here.
+function scan(text: string, list: WordList): ScanResult {
+	const hitsFor = (terms: string[]): ScanHit[] =>
+		terms.map((term) => ({ term, count: countTerm(text, term) })).filter((hit) => hit.count > 0);
+	const discouraged = hitsFor(list.discouraged);
+	return {
+		banned: hitsFor(list.banned),
+		discouraged,
+		discouragedTotal: discouraged.reduce((sum, hit) => sum + hit.count, 0),
+	};
+}
+
+function formatHits(hits: ScanHit[]): string {
+	return hits.length ? hits.map((hit) => `${hit.term} (${hit.count})`).join(", ") : "none";
+}
+
+// Describe the four lists and the scan findings for the judge's system prompt.
+function renderWordGuidance(list: WordList, result: ScanResult, limit: number): string {
+	const lines = [
+		"<word-rules>",
+		"A deterministic pre-scan matched the reply against four author-maintained lists.",
+		"Treat the findings as evidence; you make the final call. Context can excuse a hit,",
+		"such as a direct quotation, a proper name, or text that discusses the term itself.",
+		"",
+		'- banned: strictly unusable. Any genuine use is a violation -> verdict "revise".',
+		`- discouraged: allowed but avoid. A few are fine; more than ${limit} genuine uses -> "revise".`,
+		"- allowed: explicitly approved. Never raise these as issues.",
+		"- encouraged: preferred vocabulary. Offer these as replacements for banned or discouraged terms.",
+		"",
+		`banned terms found: ${formatHits(result.banned)}`,
+		`discouraged terms found: ${formatHits(result.discouraged)} [total ${result.discouragedTotal}, soft limit ${limit}]`,
+	];
+	if (list.allowed.length) lines.push(`allowed vocabulary: ${list.allowed.join(", ")}`);
+	if (list.encouraged.length) lines.push(`encouraged vocabulary: ${list.encouraged.join(", ")}`);
+	lines.push("</word-rules>");
+	return lines.join("\n");
+}
+
+// Concrete vocabulary guidance for the rewrite request, omitted when the scan was clean.
+function renderRewriteVocab(list: WordList, result: ScanResult): string {
+	if (!result.banned.length && !result.discouraged.length) return "";
+	const lines = ["Flagged vocabulary:"];
+	if (result.banned.length) lines.push(`- banned (remove): ${formatHits(result.banned)}`);
+	if (result.discouraged.length) lines.push(`- discouraged (reduce): ${formatHits(result.discouraged)}`);
+	if (list.encouraged.length) lines.push(`Prefer the encouraged vocabulary: ${list.encouraged.join(", ")}.`);
+	return lines.join("\n");
 }
 
 function assistantText(content: unknown): string {
@@ -79,6 +201,7 @@ function parseVerdict(raw: string): Verdict | null {
 
 export default function (pi: ExtensionAPI) {
 	const directives = loadDirectives();
+	const wordList = loadWordList();
 	let rewrites = 0;
 	let warnedNoModel = false;
 
@@ -124,7 +247,7 @@ export default function (pi: ExtensionAPI) {
 		rewrites = 0;
 	});
 
-	const judge = async (ctx: ExtensionContext, output: string): Promise<Verdict | null> => {
+	const judge = async (ctx: ExtensionContext, output: string, result: ScanResult): Promise<Verdict | null> => {
 		const model = resolveJudge(ctx);
 		if (!model) {
 			if (ctx.hasUI && !warnedNoModel) {
@@ -150,6 +273,8 @@ export default function (pi: ExtensionAPI) {
 			"<directives>",
 			directives,
 			"</directives>",
+			"",
+			renderWordGuidance(wordList, result, DISCOURAGED_LIMIT),
 		].join("\n");
 
 		const context = {
@@ -188,9 +313,12 @@ export default function (pi: ExtensionAPI) {
 
 			const output = lastAssistantText(event.context.contextMessages);
 			if (!output) return;
-			if (proseOnly(output).trim().length < MIN_CHARS) return;
+			const prose = proseOnly(output).trim();
+			const scanResult = scan(prose, wordList);
+			const hasWordHits = scanResult.banned.length > 0 || scanResult.discouraged.length > 0;
+			if (prose.length < MIN_CHARS && !hasWordHits) return;
 
-			const verdict = await judge(ctx, output);
+			const verdict = await judge(ctx, output, scanResult);
 			if (!verdict) return;
 
 			const willRewrite = verdict.verdict === "revise" && verdict.score < threshold;
@@ -207,6 +335,8 @@ export default function (pi: ExtensionAPI) {
 				? verdict.issues.map((issue) => `- ${issue}`).join("\n")
 				: "- The reply drifts from the simplified-english directives.";
 
+			const vocab = renderRewriteVocab(wordList, scanResult);
+
 			const instruction = [
 				`Your previous reply scored ${verdict.score}/100 against the required simplified-english`,
 				"writing directives, below the acceptance bar. Rewrite that reply so it complies.",
@@ -214,6 +344,7 @@ export default function (pi: ExtensionAPI) {
 				"",
 				"Problems to fix:",
 				issues,
+				...(vocab ? ["", vocab] : []),
 				"",
 				"Apply the directives: active voice, one instruction per sentence, short sentences,",
 				'consistent terminology, keep "that", no Latin abbreviations, no semicolons, and multi-word',
@@ -290,6 +421,9 @@ export default function (pi: ExtensionAPI) {
 						`threshold: ${threshold} (rewrite below this)`,
 						`judge model: ${judgeRef ?? "session model"}`,
 						`max rewrites/run: ${MAX_REWRITES}`,
+						`wordlist: ${wordList.banned.length} banned, ${wordList.allowed.length} allowed, ` +
+							`${wordList.discouraged.length} discouraged, ${wordList.encouraged.length} encouraged ` +
+							`(discouraged limit ${DISCOURAGED_LIMIT})`,
 					];
 					if (lastVerdict) {
 						lines.push(
@@ -305,6 +439,58 @@ export default function (pi: ExtensionAPI) {
 				}
 			}
 			refreshStatus(ctx);
+		},
+	});
+
+	const LIST_FOR_VERB: Record<string, keyof WordList> = {
+		ban: "banned",
+		allow: "allowed",
+		discourage: "discouraged",
+		encourage: "encouraged",
+	};
+
+	pi.registerCommand("ste", {
+		description: "Add to the STE word lists: ste <ban|allow|discourage|encourage> <word or phrase>[, ...]",
+		handler: async (args, ctx) => {
+			const trimmed = args.trim();
+			const split = trimmed.search(/\s/);
+			const verb = (split === -1 ? trimmed : trimmed.slice(0, split)).toLowerCase();
+			const rest = split === -1 ? "" : trimmed.slice(split + 1);
+
+			const key = LIST_FOR_VERB[verb];
+			if (!key) {
+				ctx.ui.notify("Usage: /ste <ban|allow|discourage|encourage> <word or phrase>[, ...]", "warning");
+				return;
+			}
+
+			const terms = rest
+				.split(",")
+				.map((term) => term.replace(/\s+/g, " ").trim())
+				.filter(Boolean);
+			if (!terms.length) {
+				ctx.ui.notify(`Usage: /ste ${verb} <word or phrase>[, ...]`, "warning");
+				return;
+			}
+
+			const norm = (term: string) => term.toLowerCase();
+			const keys: (keyof WordList)[] = ["banned", "allowed", "discouraged", "encouraged"];
+			for (const term of terms) {
+				const needle = norm(term);
+				// Move the term into the target list: drop it from every list first.
+				for (const listKey of keys) {
+					wordList[listKey] = wordList[listKey].filter((existing) => norm(existing) !== needle);
+				}
+				wordList[key].push(term);
+			}
+
+			try {
+				persistWordList(wordList);
+			} catch (error) {
+				ctx.ui.notify(`STE: could not save the word list: ${(error as Error).message}`, "warning");
+				return;
+			}
+
+			ctx.ui.notify(`STE: added to ${key} (${wordList[key].length} total): ${terms.join(", ")}`, "info");
 		},
 	});
 
