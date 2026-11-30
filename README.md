@@ -99,6 +99,13 @@ Tracked on both `personal-mac` and `work-mac`:
   directives and requests a rewrite when it drifts too far. It reads
   `AGENTS.md` and `simplified-technical-english.md` from `~/.pi/agent`, so Pi's
   STE setup is self-contained and does not depend on `~/.claude`.
+- **`settings.json`** — managed by a
+  [`modify_` template](https://www.chezmoi.io/user-guide/manage-different-types-of-file/#manage-part-but-not-all-of-a-file)
+  (`modify_settings.json`), not a whole-file copy. It enforces the keys we care
+  about (`defaultProvider`, `defaultModel`, `hideThinkingBlock`) while passing
+  through the machine-specific keys Pi writes itself — notably `deviceId` and
+  `lastChangelogVersion` — which are read from the current file and never
+  overwritten. Edit the enforced values per profile in that template.
 
 Tracked on `work-mac` only:
 
@@ -106,9 +113,8 @@ Tracked on `work-mac` only:
   `~/.pi/agent/mcp-auth.json`, not here.
 
 Not tracked (machine-specific or secret, left untouched by chezmoi because
-`dot_pi/agent/` is a plain, non-`exact_` directory): `settings.json`,
-`auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, and
-`trust.json`.
+`dot_pi/agent/` is a plain, non-`exact_` directory): `auth.json`,
+`mcp-auth.json`, `models-store.json`, `sessions/`, and `trust.json`.
 
 ## Node.js (nvm + yarn)
 

@@ -1,0 +1,12 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Manage chosen Pi settings while preserving machine-specific keys that  */ -}}
+{{- /* Pi writes itself (deviceId, lastChangelogVersion). Those pass through  */ -}}
+{{- /* from the current file on stdin; only the keys set below are enforced.  */ -}}
+{{- $cfg := dict -}}
+{{- with .chezmoi.stdin | trim -}}
+{{-   $cfg = fromJson . -}}
+{{- end -}}
+{{- $cfg = $cfg | setValueAtPath "defaultProvider" "anthropic" -}}
+{{- $cfg = $cfg | setValueAtPath "defaultModel" "claude-opus-4-8" -}}
+{{- $cfg = $cfg | setValueAtPath "hideThinkingBlock" false -}}
+{{ $cfg | toPrettyJson }}
