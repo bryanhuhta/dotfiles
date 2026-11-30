@@ -49,7 +49,6 @@ COPY --chown=claude:claude claude-sandbox/claude-state.json /home/claude/.claude
 
 # Copy user-level Claude configurations
 COPY --chown=claude:claude claude-home/CLAUDE.md /home/claude/.claude/CLAUDE.md
-COPY --chown=claude:claude claude-home/skills/ /home/claude/.claude/skills/
 
 # Slack plugin; its MCP OAuth credentials are injected at runtime by the
 # sandbox script via CLAUDE_CREDENTIALS (marketplace add tolerates the

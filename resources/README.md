@@ -10,7 +10,7 @@ Not everything listed below is in git — this repository is public, so a docume
 
 | Resource | Kind | In git | Upstream | Why it is here |
 |----------|------|--------|----------|----------------|
-| `ASD-STE100_ISSUE9.pdf` | Specification (434 pp.) | no — download it | [asd-ste100.org](https://asd-ste100.org/) (free, registration required) | ASD-STE100 Simplified Technical English, Issue 9 — the controlled-English standard used as a writing reference for documentation, commit messages, and script help text. Distilled into [`claude-home/simplified-technical-english.md`](../claude-home/simplified-technical-english.md), which is loaded into every Claude Code session. |
+| `ASD-STE100_ISSUE9.pdf` | Specification (434 pp.) | no — download it | [asd-ste100.org](https://asd-ste100.org/) (free, registration required) | ASD-STE100 Simplified Technical English, Issue 9 — the controlled-English standard used as a writing reference for documentation, commit messages, and script help text. Distilled into [`simplified-technical-english.md`](../work-mac/dot_pi/agent/simplified-technical-english.md), kept in each profile's Pi agent directory (`work-mac/dot_pi/agent/`, `personal-mac/dot_pi/agent/`) and enforced by the Pi `ste-guard` extension. |
 
 ## Adding a resource
 

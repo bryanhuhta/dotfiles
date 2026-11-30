@@ -82,6 +82,34 @@ extension is managed by chezmoi on the `personal-mac` and `work-mac` profiles
 
 Restart MarkEdit after applying for changes to take effect.
 
+## Pi agent configuration
+
+[Pi](https://github.com/earendil-works/pi) is the coding-agent harness. Its
+agent directory is `~/.pi/agent`, and chezmoi manages a curated subset of it
+per profile under `dot_pi/agent/` — each profile owns its own copy, so work and
+personal configuration never leak into each other.
+
+Tracked on both `personal-mac` and `work-mac`:
+
+- **`AGENTS.md`** — user-level instructions (tooling, code, markdown, and
+  writing-style rules). Pi loads it across every working directory.
+- **`simplified-technical-english.md`** — the STE writing reference (see
+  [`resources`](resources/README.md)).
+- **`extensions/ste-guard.ts`** — scores assistant prose against the STE
+  directives and requests a rewrite when it drifts too far. It reads
+  `AGENTS.md` and `simplified-technical-english.md` from `~/.pi/agent`, so Pi's
+  STE setup is self-contained and does not depend on `~/.claude`.
+
+Tracked on `work-mac` only:
+
+- **`mcp.json`** — the Slack MCP server. Its OAuth tokens live in the untracked
+  `~/.pi/agent/mcp-auth.json`, not here.
+
+Not tracked (machine-specific or secret, left untouched by chezmoi because
+`dot_pi/agent/` is a plain, non-`exact_` directory): `settings.json`,
+`auth.json`, `mcp-auth.json`, `models-store.json`, `sessions/`, and
+`trust.json`.
+
 ## Node.js (nvm + yarn)
 
 Node tooling is managed by chezmoi on the `personal-mac` and `work-mac`
