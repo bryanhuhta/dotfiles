@@ -1,0 +1,35 @@
+{
+  "_README": "Word and phrase lists for the ste-guard extension. The loader reads only the four array keys below and ignores everything else, so this note is safe to keep. banned = strictly unusable; any genuine use makes the judge revise. allowed = strictly approved; the judge never flags these. discouraged = allowed but avoid; more uses than PI_STE_GUARD_DISCOURAGED_LIMIT (default 3) make the judge revise. encouraged = preferred vocabulary the judge offers as replacements. Each entry is a word or short phrase. Matching is deterministic: whole-word, case-insensitive, with flexible inner whitespace, so 'begin' does not match 'beginning'. Expand these from ASD-STE100 Part 2 (the dictionary); see resources/ASD-STE100_ISSUE9.pdf.",
+  "banned": [
+    "begin",
+    "commence",
+    "initiate",
+    "originate",
+    "utilize",
+    "utilise",
+    "prior to",
+    "e.g.",
+    "i.e.",
+    "etc."
+  ],
+  "allowed": [
+    "start",
+    "use",
+    "before",
+    "that"
+  ],
+  "discouraged": [
+    "very",
+    "really",
+    "quite",
+    "simply",
+    "just",
+    "actually",
+    "basically"
+  ],
+  "encouraged": [
+    "start",
+    "use",
+    "before"
+  ]
+}
