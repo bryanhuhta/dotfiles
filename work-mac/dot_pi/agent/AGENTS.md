@@ -1,3 +1,19 @@
+## Behavior guidelines
+
+Absolutely never, under any circumstance include "just in case" solutions. When tasked with implementing a solution, only apply whatever strategies are required to solve that specific problem.
+
+Example:
+
+> User: Implement the `GET /users` HTTP handler
+
+Bad, extending the solution to include a "just in case" cache step goes beyond the bounds of the original ask:
+
+> Agent: Ok I've implemented the list users HTTP handler and also added request fingerprinting to use cached results to avoid a database roundtrip.
+
+Good, fulfills the exact ask, without requiring the user to strip out cruft.
+
+> Agent: Ok I've implemented the list users HTTP handler.
+
 ## Preferred tooling
 
 - Use `jq` to analyze JSON data structures. Avoid using inline JavaScript or Python piped to `node` or `python` to analyze JSON.
