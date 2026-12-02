@@ -17,5 +17,8 @@ return {
     vim.api.nvim_create_user_command("Ag", function(opts)
       fzf.grep({ cmd = "ag --vimgrep", search = opts.args, no_esc = true })
     end, { nargs = "*", desc = "Grep with ag" })
+    vim.api.nvim_create_user_command("Rg", function(opts)
+      fzf.grep({ search = opts.args, no_esc = true })
+    end, { nargs = "*", desc = "Grep with ripgrep" })
   end,
 }
