@@ -65,7 +65,7 @@ brews = [
   "fzf",                  # Fuzzy finder (used by the nvim fzf plugin)
   "gopls",                # Go language server
   "jdtls",                # Java language server
-  "rg",                   # ripgrep (used by the nvim fzf plugin)
+  "ripgrep",              # ripgrep (used by the nvim fzf plugin)
   "tree-sitter-cli",      # Compiles nvim-treesitter grammars
   "xcbeautify",           # Formatter for xcodebuild output
   "xcode-build-server",   # Feeds Xcode build flags to sourcekit-lsp
@@ -96,4 +96,7 @@ casks = [
   "markedit",       # Markdown reader
   "rectangle",      # Window manager
   "slack",          # Communication tool
+
+  # General
+  "freecad",        # Modeling software
 ]
