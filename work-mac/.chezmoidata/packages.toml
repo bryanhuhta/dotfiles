@@ -96,7 +96,4 @@ casks = [
   "markedit",       # Markdown reader
   "rectangle",      # Window manager
   "slack",          # Communication tool
-
-  # General
-  "freecad",        # Modeling software
 ]
