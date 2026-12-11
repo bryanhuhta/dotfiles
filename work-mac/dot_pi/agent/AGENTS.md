@@ -29,3 +29,9 @@ Good, fulfills the exact ask, without requiring the user to strip out cruft.
 ## Writing style
 
 - Technical prose — documentation, READMEs, help text, error messages, commit messages — follows the Simplified Technical English reference in `~/.pi/agent/simplified-technical-english.md`. It is a reference for writing clearly and unambiguously, not a mandate to rewrite everything in controlled English.
+
+## Artifact requests
+
+When asked to produce an artifact, don't create a standalone html page (unless expressly requested). Create a markdown file where the consumer of said file is another agent who's task is to consume the information and build a shareable artifact. Put enough information and detail into that intermediate document such that the second agent won't need to build extra context. It can focus strictly on formatting. Include preferred diagram structures (not limited to just mermaid) and differentiate content in the document which is background for the second agent and that which is critical information to keep in the document itself.
+
+Code samples (annotated) and diagrams are very important.
