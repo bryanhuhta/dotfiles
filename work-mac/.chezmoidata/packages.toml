@@ -56,6 +56,10 @@ brews = [
   "weave",                # Git merge driver
   "zig",                  # Zig programming language
 
+  # Zig build dependencies
+  "pkgconf",              # Package compiler used to resolve packages
+  "apache-arrow-glib",    # C API for Apache Arrow C++, used in Pyroscope Zig query backend to read Parquet files
+
   # Productivity tools
   "duckdb",               # In-process SQL OLAP database
   "graphviz",             # Graph visualization (dot)
